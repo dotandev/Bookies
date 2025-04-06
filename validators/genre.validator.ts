@@ -1,19 +1,21 @@
-import { IBook, IValidator } from "../types";
+import Joi from "joi";
+import { IGenre } from "../types";
+import { BaseValidator } from "./base.validator";
 
+export class GenreValidator extends BaseValidator<IGenre> {
+  createSchema = Joi.object({
+    name: Joi.string().required(),
+    userId: Joi.string().required(),
+    description: Joi.string().optional(),
+    slug: Joi.string().required(),
+    iconUrl: Joi.string().optional(),
+    color: Joi.string().optional(),
+    isFiction: Joi.boolean().optional(),
+    parentGenre: Joi.string().allow(null).optional(),
+  });
 
-export class BookValidator implements Partial<IValidator<IBook>> {
-
-    async validateDelete(id: string): Promise<void> {
-        if (!id) {
-            throw new Error("ID is required");
-        }
-    }
-
-    async validateGet(id: string): Promise<void> {
-        if (!id) {
-            throw new Error("ID is required");
-        }
-    }
-
-    async validateGetAll(): Promise<void> {}
+  updateSchema = this.createSchema.fork(
+    Object.keys(this.createSchema.describe().keys),
+    field => field.optional()
+  );
 }
