@@ -1,5 +1,4 @@
-import { IBook } from "../types/book";
-import { IValidator } from "../types/validators";
+import { IBook, IValidator } from "../types";
 
 
 export class BookValidator implements Partial<IValidator<IBook>> {

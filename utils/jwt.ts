@@ -1,21 +1,51 @@
-import * as jwt from 'jsonwebtoken';
-
+import jwt from 'jsonwebtoken';
+import { config } from '../config';
+import { JWTPayload } from '../types';
+import { sign, SignOptions } from 'jsonwebtoken';
 
 export class JWTController {
-  private secret: string;
+  private accessSecret: string;
+  private refreshSecret: string;
+  private refreshExpiresIn: number;
+  private accessExpiresIn: number;
 
-  constructor(secret: string) {
-    this.secret = secret;
+
+  constructor(
+    accessSecret?: string,
+    refreshSecret?: string,
+    accessExpiresIn?: number,
+    refreshExpiresIn?: number,
+  ) {
+    this.accessSecret = accessSecret ?? config.auth.secret as string;
+    this.refreshSecret = refreshSecret ?? config.auth.secret as string;
+    this.accessExpiresIn = accessExpiresIn ?? 72 * 60 * 60;
+    this.refreshExpiresIn = refreshExpiresIn ?? 7 * 24 * 60 * 60;
+
   }
 
-  public sign(payload: object, expiresIn: string): string {
-    return jwt.sign(payload, this.secret, { expiresIn: expiresIn as string | number });
+  public signAccessToken(payload: JWTPayload): string {
+    const options: SignOptions = { expiresIn: this.accessExpiresIn };
+    const token = jwt.sign(payload, 'secret', options);
+    return token;
   }
 
-  public verify(token: string): object | null {
+  public signRefreshToken(payload: JWTPayload): string {
+    const options: SignOptions = { expiresIn: this.refreshExpiresIn };
+    return jwt.sign(payload, this.refreshSecret, options);
+  }
+
+  public verifyAccessToken(token: string): JWTPayload | null {
     try {
-      const decoded = jwt.verify(token, this.secret);
-      return typeof decoded === 'object' && decoded !== null ? decoded : null;
+      console.log(token);
+      return jwt.verify(token, 'secret') as JWTPayload;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  public verifyRefreshToken(token: string): JWTPayload | null {
+    try {
+      return jwt.verify(token, this.refreshSecret) as JWTPayload;
     } catch (error) {
       return null;
     }
