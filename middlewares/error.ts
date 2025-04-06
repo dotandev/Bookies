@@ -10,8 +10,7 @@ export class CustomError extends Error {
     }
 
     public sendResponse(res: any) {
-        console.error(this.stack);
-        res.status(this.statusCode).json({
+        return res.status(this.statusCode).json({
             status: "error",
             statusCode: this.statusCode,
             message: this.message,
@@ -99,7 +98,7 @@ export class CustomSuccess {
     }
 
     public sendResponse(res: any) {
-        res.status(this.statusCode).json({
+        return res.status(this.statusCode).json({
             status: "success",
             statusCode: this.statusCode,
             message: this.message,

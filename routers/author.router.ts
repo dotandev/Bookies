@@ -1,13 +1,16 @@
 import { Router } from "express";
 import { AuthorController } from "../controllers";
-import { Authenticator } from "../middlewares";
+import { Authenticator, createValidatorMiddleware } from "../middlewares";
 import { BookiesRouter } from "../types";
+import { AuthorValidator } from "../validators/author.validator";
 
 
 const authenticator = new Authenticator();
 const authorController = new AuthorController();
 export const authorAuthRouter = BookiesRouter();
 export const authorRouter = Router();
+const authorValidator = new AuthorValidator();
+const authorValidatorMiddleware = createValidatorMiddleware(authorValidator);
 
 
 const {
@@ -24,14 +27,20 @@ const {
     validateRequest
 } = authenticator;
 
+const {
+    validateId,
+    validateCreate,
+    validateUpdate,
+} = authorValidatorMiddleware
+
 authorRouter
 .get("/", getAuthors)
-.get("/:authorId", authenticate, getAuthorById)
+.get("/:authorId", authenticate, validateId(":authorId"), getAuthorById)
 
 authorAuthRouter
 .post("/", authenticate, createAuthor)
-.put("/:authorId", authenticate, updateAuthor)
-.delete("/:authorId", authenticate, deleteAuthor);
+.put("/:authorId", authenticate, validateId(":authorId"), updateAuthor)
+.delete("/:authorId", authenticate, validateId(":authorId"), deleteAuthor);
 
 
 // •⁠  ⁠GET /api/authors (get all authors)

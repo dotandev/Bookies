@@ -1,22 +1,13 @@
 import { Request, Response } from "express";
-import { AuthenticatedRequest, IUser } from "../types";
+import { IUser } from "../types";
 import { CustomError, CustomSuccess } from "../middlewares";
-import { UserService } from "../services";
 import { Users } from "../models";
 import { Hasher, JWTController } from "../utils";
 
-
-// export const userService = new UserService<IUser>(Users);
 const hasher = new Hasher('secretkhwahelj;42fe30ucehbj3ug3g3cgcvycy73crygcyg8c9cxBKXCBII328');
 const jwtController = new JWTController();
 
-// const user = new UserService<IUser>(Users);
-
 export class UserController {
-    // constructor(private userService: UserService<IUser>) {
-    //     this.userService = userService;
-    // }
-
     public async CreateUser(req: Request, res: Response) {
         try {
             const { email, password, username, firstName, lastName } = req.body as IUser;
@@ -24,11 +15,12 @@ export class UserController {
             const existingUser = await Users.findOne({ email });
             console.log(existingUser);
             if (existingUser) {
-                throw new CustomError(400, "User already exists");
+                throw new CustomError(400, "User already exists").sendResponse(res);
             }
             const isUsernameTaken = await Users.findOne({ username });
-            if (isUsernameTaken) {
-                throw new CustomError(400, "Username already taken");
+            console.log(isUsernameTaken);
+            if (isUsernameTaken && isUsernameTaken.username === username) {
+                throw new CustomError(400, "Username already taken").sendResponse(res);
             }
             console.log("hashing password");
             const hashedPassword = hasher.hashPassword(password);
@@ -49,7 +41,7 @@ export class UserController {
             }
             throw new CustomSuccess(201, "User created successfully", data).sendResponse(res);
         } catch (error) {
-            throw new CustomError(500, "Internal Server Error");
+            throw new CustomError(500, "Internal Server Error").sendResponse(res);
         }
     }
 
@@ -58,23 +50,23 @@ export class UserController {
             const { email, password } = req.body as IUser;
             const user = await Users.findOne({ email });
             if (!user) {
-                throw new CustomError(401, "Invalid credentials");
+                throw new CustomError(401, "Invalid credentials").sendResponse(res);
             }
             const isPasswordValid = hasher.verifyPassword(
                 password,
                 user.password
             );
             if (!isPasswordValid) {
-                throw new CustomError(401, "Invalid credentials");
+                throw new CustomError(401, "Invalid credentials").sendResponse(res);
             }
             console.log("password verified");
             const token = jwtController.signAccessToken({
                 userId: user._id as string,
                 email: user.email,
             });
-            res.status(200).json({ token });
+            throw new CustomSuccess(200, "Login successful", { token }).sendResponse(res);
         } catch (error) {
-            throw new CustomError(500, "Internal Server Error");
+            throw new CustomError(500, "Internal Server Error").sendResponse(res);
         }
     }
 }

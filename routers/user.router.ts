@@ -1,9 +1,12 @@
+import { UserValidator } from "../validators/user.validator";
 import { UserController } from "../controllers";
-import { Authenticator } from "../middlewares";
+import { Authenticator, createValidatorMiddleware } from "../middlewares";
+import { BookiesRouter } from "../types";
 
 const authenticator = new Authenticator();
 const userController = new UserController();
-import { BookiesRouter } from "../types";
+const userValidator = new UserValidator()
+const userValidatorMiddleware = createValidatorMiddleware(userValidator)
 
 
 export const userRouter = BookiesRouter();
@@ -18,12 +21,14 @@ const {
 
 const {
     authenticate,
-    authorize,
-    validateRequest
 } = authenticator;
 
+const {
+    validateCreate,
+} = userValidatorMiddleware
+
 userRouter
-    .post("/register", CreateUser)
+    .post("/register", validateCreate(), CreateUser)
     .post("/login", LoginUser)
 
 

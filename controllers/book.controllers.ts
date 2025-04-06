@@ -1,5 +1,5 @@
 import { CustomError, CustomSuccess } from "../middlewares";
-import { Authors, Books } from "../models";
+import { Authors, Books, Genres } from "../models";
 import { AuthenticatedRequest, IBook } from "../types";
 import { Request, Response } from "express";
 
@@ -35,6 +35,19 @@ export class BookController {
             console.log("isBookExist", isBookExist);
             if (isBookExist) {
                 throw new CustomError(409, "Book already exists").sendResponse(res);
+            }
+            for (const authorId of req.body.authors) {
+                const author = await Authors.findById(authorId);
+                if (!author) {
+                    throw new CustomError(404, `Author with id ${authorId} not found`).sendResponse(res);
+                }
+            }
+
+            for (const genreId of req.body.genres) {
+                const genre = await Genres.findById(genreId);
+                if (!genre) {
+                    throw new CustomError(404, `Genre with id ${genreId} not found`).sendResponse(res);
+                }
             }
             const book = new Books({
                 ...req.body,
@@ -74,20 +87,77 @@ export class BookController {
 
     public async updateBook(req: AuthenticatedRequest, res: Response) {
         try {
-            const updated = await Books.findByIdAndUpdate(req.params.bookId, req.body, {
-                new: true,
-            }).populate("authors genres");
-            if (!updated) {
-                throw new CustomError(404, "Book not found");
+            const bookId = req.params.bookId;
+            const updatePayload = req.body;
+
+            const existingBook = await Books.findById(bookId);
+            if (!existingBook) {
+                return new CustomError(404, "Book not found").sendResponse(res);
             }
-            throw new CustomSuccess(200, "Book updated successfully", updated).sendResponse(res);
+
+            if (updatePayload.authors?.length) {
+                for (const authorId of updatePayload.authors) {
+                    const authorExists = await Authors.findById(authorId);
+                    if (!authorExists) {
+                        return new CustomError(404, `Author with id ${authorId} not found`).sendResponse(res);
+                    }
+
+                    if (existingBook.authors.includes(authorId)) {
+                        return new CustomError(409, `Author with id ${authorId} is already assigned to this book`).sendResponse(res);
+                    }
+                }
+            }
+
+            if (updatePayload.genres?.length) {
+                for (const genreId of updatePayload.genres) {
+                    const genreExists = await Genres.findById(genreId);
+                    if (!genreExists) {
+                        return new CustomError(404, `Genre with id ${genreId} not found`).sendResponse(res);
+                    }
+
+                    if (existingBook.genres.includes(genreId)) {
+                        return new CustomError(409, `Genre with id ${genreId} is already assigned to this book`).sendResponse(res);
+                    }
+                }
+            }
+
+            if (updatePayload.authors) {
+                updatePayload.authors = Array.from(new Set([...existingBook.authors, ...updatePayload.authors]));
+            }
+
+            if (updatePayload.genres) {
+                updatePayload.genres = Array.from(new Set([...existingBook.genres, ...updatePayload.genres]));
+            }
+
+            const updatedBook = await Books.findByIdAndUpdate(
+                bookId,
+                {
+                    ...updatePayload,
+                    genres: updatePayload.genres ?? existingBook.genres,
+                    authors: updatePayload.authors ?? existingBook.authors,
+                },
+                { new: true }
+            ).populate("authors genres");
+
+            if (!updatedBook) {
+                return new CustomError(404, "Book not found after update").sendResponse(res);
+            }
+
+            return new CustomSuccess(200, "Book updated successfully", updatedBook).sendResponse(res);
+
         } catch (err) {
-            throw new CustomError(500, "Internal Server Error").sendResponse(res);
+            console.error("Update Book Error:", err);
+            return new CustomError(500, "Internal Server Error").sendResponse(res);
         }
     }
 
+
     public async deleteBook(req: AuthenticatedRequest, res: Response) {
         try {
+            const isBookExist = await Books.findById(req.params.bookId);
+            if (!isBookExist) {
+                throw new CustomError(404, "Book not found").sendResponse(res);
+            }
             const deleted = await Books.findByIdAndDelete(req.params.bookId);
             if (!deleted) {
                 throw new CustomError(404, "Book not found");
@@ -129,19 +199,25 @@ export class BookController {
             if (!book) {
                 throw new CustomError(404, "Book not found");
             }
-
             const idsToRemove = req.body.authorIds as string[] || [] as string[];
             book.authors = book.authors.filter(a => !idsToRemove.includes(a.toString()));
             await book.save();
-            
             throw new CustomSuccess(200, "Authors removed successfully", book).sendResponse(res);
         } catch (err) {
             throw new CustomError(500, "Internal Server Error").sendResponse(res);
         }
     }
 
-    public async getAuthors(req: AuthenticatedRequest, res: Response) {
+    public async getAuthors(req: Request, res: Response) {
         try {
+            const isBookExist = await Books.findById(req.params.bookId);
+            if (!isBookExist) {
+                throw new CustomError(404, "Book not found").sendResponse(res);
+            }
+            const isAuthorExist = isBookExist.authors.length > 0;
+            if (!isAuthorExist) {
+                throw new CustomError(404, "No authors found for this book").sendResponse(res);
+            }
             const book = await Books.findById(req.params.bookId).populate("authors");
             if (!book) {
                 throw new CustomError(404, "Book not found");
@@ -156,15 +232,23 @@ export class BookController {
         try {
             const book = await Books.findById(req.params.bookId);
             if (!book) {
-                throw new CustomError(404, "Book not found");
+                throw new CustomError(404, "Book not found").sendResponse(res);
             }
             const genreIds = req.body.genreIds || [];
+            for (const genreId of genreIds) {
+                const genre = await Genres.findById(genreId);
+                if (!genre) {
+                    throw new CustomError(404, `Genre with id ${genreId} not found`).sendResponse(res);
+                }
+                if (book.genres.includes(genreId)) {
+                    throw new CustomError(409, `Genre with id ${genreId} already assigned to this book`).sendResponse(res);
+                }
+            }
             book.genres = Array.from(new Set([...book.genres.map(g => g.toString()), ...genreIds]));
             await book.save();
-            
             throw new CustomSuccess(200, "Genres assigned successfully", book).sendResponse(res);
-
-        } catch (err) {
+        }
+        catch (err) {
             throw new CustomError(500, "Internal Server Error").sendResponse(res);
         }
     }
@@ -187,8 +271,16 @@ export class BookController {
         }
     }
 
-    public async getGenres(req: AuthenticatedRequest, res: Response) {
+    public async getGenres(req: Request, res: Response) {
         try {
+            const isBookExist = await Books.findById(req.params.bookId);
+            if (!isBookExist) {
+                throw new CustomError(404, "Book not found").sendResponse(res);
+            }
+            const isGenreExist = isBookExist.genres.length > 0;
+            if (!isGenreExist) {
+                throw new CustomError(404, "No genres found for this book").sendResponse(res);
+            }
             const book = await Books.findById(req.params.bookId).populate("genres");
             if (!book) {
                 throw new CustomError(404, "Book not found");
