@@ -8,7 +8,7 @@ import { bookRouter, genreRouter, userRouter, authorRouter, authBookRouter, auth
 
 const database = new Database();
 
-let uri = "mongodb+srv://bookies:bookies@cluster0.esdglds.mongodb.net";
+let uri = process.env.MONGO_URI || config.db.mongo.host as string;
 
 const {
     connectMongo
