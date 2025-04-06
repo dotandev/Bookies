@@ -1,12 +1,29 @@
+import { JWTPayload } from "../types";
+import { JWTController } from "../utils";
+
+const jwtController = new JWTController();
+const { verifyAccessToken } = jwtController;
+
+
 export class Authenticator {
     public authenticate(req: any, res: any, next: any) {
-        const token = req.headers['authorization'];
-        if (token && token === '') {
-            next();
-        } else {
-            res.status(401).json({ message: 'Unauthorized' });
+        const token = req.headers['authorization']?.split(' ')[1];
+        console.log(token);
+        if (!token) {
+            return res.status(401).json({ message: 'Unauthorized' });
         }
+        const payload = verifyAccessToken(token);
+        if (!payload) {
+            return res.status(401).json({ message: 'Unauthorized' });
+        }
+
+        if (payload === null) {
+            return res.status(401).json({ message: 'Unauthorized Due to null.' });
+        }
+        req.user = payload;
+        next();
     }
+
     public authorize(roles: string[]) {
         return (req: any, res: any, next: any) => {
             const userRole = req.headers['role'];

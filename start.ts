@@ -1,21 +1,22 @@
 import express, { Application, Express } from "express";
-import { Database } from "./utils/db";
 import cors from "cors";
 import morgan from "morgan";
-import helmet from "helmet";
-import { config } from "./config/config";
-import { booksRouter } from "./routers/books.routers";
+import { Database } from "./utils";
+import { config } from "./config";
+import { bookRouter, genreRouter, userRouter, authorRouter, authBookRouter, authorAuthRouter, genreAuthRouter } from "./routers";
 
 
-const database = new Database(config.db.mongo);
+const database = new Database();
+
+let uri = "mongodb+srv://bookies:bookies@cluster0.esdglds.mongodb.net";
 
 const {
-    connectMongo,
+    connectMongo
 } = database;
 
 
 const app: Application = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 9999;
 
 
 
@@ -23,21 +24,30 @@ app.use(cors());
 
 app.use(morgan("dev"));
 
-app.use(helmet());
-
 app.use(express.json());
 
 app.use(express.urlencoded({ extended: true }));
 
 
-app.use("/api/books", router);
+app
+    .use("/api/books", bookRouter)
+    .use("/api/books", authBookRouter.router)
+    .use("/api/users", userRouter.router)
+    .use("/api/authors", authorRouter)
+    .use("/api/authors", authorAuthRouter.router)
+    .use("/api/genres", genreRouter)
+    .use("/api/genres", genreAuthRouter.router)
+
+
+
+
 app.get("/", (req, res) => {
-    res.send("Welcome to the Book API");
+    res.send("Welcome to the Bookies API");
 });
 
 (async () => {
     try {
-        await connectMongo();
+        await connectMongo(uri);
         console.log("Database connected successfully");
     } catch (error) {
         console.error("Database connection failed:", error);
