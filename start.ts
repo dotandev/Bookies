@@ -8,7 +8,7 @@ import { bookRouter, genreRouter, userRouter, authorRouter, authBookRouter, auth
 
 const database = new Database();
 
-let uri = process.env.MONGO_URI || config.mongo.uri;
+let uri = process.env.MONGO_URI as string;
 
 const {
     connectMongo
